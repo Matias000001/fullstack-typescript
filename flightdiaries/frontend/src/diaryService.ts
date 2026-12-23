@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { DiaryEntry } from './types';
+import type { DiaryEntry, NewDiaryEntry } from './types';
 
 const baseUrl = '/api/diaries';
 
@@ -8,4 +8,9 @@ const getAll = async (): Promise<DiaryEntry[]> => {
   return response.data;
 };
 
-export default { getAll };
+const create = async (entry: NewDiaryEntry): Promise<DiaryEntry> => {
+  const response = await axios.post<DiaryEntry>(baseUrl, entry);
+  return response.data;
+};
+
+export default { getAll, create };

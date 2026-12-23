@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react';
-import type { DiaryEntry } from './types';
+import type { DiaryEntry, Weather, Visibility } from './types';
 import diaryService from './diaryService';
 
 const App = () => {
   const [diaries, setDiaries] = useState<DiaryEntry[]>([]);
+  const [date, setDate] = useState('');
+  const [weather, setWeather] = useState('');
+  const [visibility, setVisibility] = useState('');
+  const [comment, setComment] = useState('');
 
   useEffect(() => {
     diaryService.getAll().then(data => {
@@ -11,8 +15,64 @@ const App = () => {
     });
   }, []);
 
+  const addDiary = async (event: React.SyntheticEvent) => {
+    event.preventDefault();
+
+    const addedDiary = await diaryService.create({
+      date,
+      weather: weather as Weather,
+      visibility: visibility as Visibility,
+      comment
+    });
+
+    setDiaries(previous => previous.concat(addedDiary));
+
+    setDate('');
+    setWeather('');
+    setVisibility('');
+    setComment('');
+  };
+
   return (
     <div>
+      <h2>Add new entry</h2>
+
+      <form onSubmit={addDiary}>
+        <div>
+          date
+          <input
+            value={date}
+            onChange={event => setDate(event.target.value)}
+          />
+        </div>
+
+        <div>
+          visibility
+          <input
+            value={visibility}
+            onChange={event => setVisibility(event.target.value)}
+          />
+        </div>
+
+        <div>
+          weather
+          <input
+            value={weather}
+            onChange={event => setWeather(event.target.value)}
+          />
+        </div>
+
+        <div>
+          comment
+          <input
+            value={comment}
+            onChange={event => setComment(event.target.value)}
+          />
+        </div>
+
+        <button type="submit">add</button>
+      </form>
+
       <h2>Diary entries</h2>
 
       {diaries.map(diary => (
