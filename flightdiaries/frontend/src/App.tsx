@@ -1,6 +1,16 @@
 import { useState, useEffect } from 'react';
+import axios from 'axios';
 import type { DiaryEntry, Weather, Visibility } from './types';
 import diaryService from './diaryService';
+
+interface ValidationIssue {
+  path: (string | number)[];
+  message: string;
+}
+
+type ErrorResponse = string | {
+  error: string | ValidationIssue[];
+};
 
 const App = () => {
   const [diaries, setDiaries] = useState<DiaryEntry[]>([]);
@@ -8,6 +18,7 @@ const App = () => {
   const [weather, setWeather] = useState('');
   const [visibility, setVisibility] = useState('');
   const [comment, setComment] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     diaryService.getAll().then(data => {
@@ -17,25 +28,51 @@ const App = () => {
 
   const addDiary = async (event: React.SyntheticEvent) => {
     event.preventDefault();
+    setErrorMessage('');
 
-    const addedDiary = await diaryService.create({
-      date,
-      weather: weather as Weather,
-      visibility: visibility as Visibility,
-      comment
-    });
+    try {
+      const addedDiary = await diaryService.create({
+        date,
+        weather: weather as Weather,
+        visibility: visibility as Visibility,
+        comment
+      });
 
-    setDiaries(previous => previous.concat(addedDiary));
+      setDiaries(previous => previous.concat(addedDiary));
 
-    setDate('');
-    setWeather('');
-    setVisibility('');
-    setComment('');
+      setDate('');
+      setWeather('');
+      setVisibility('');
+      setComment('');
+    } catch (error: unknown) {
+      if (axios.isAxiosError<ErrorResponse>(error)) {
+        const data = error.response?.data;
+        const reason = typeof data === 'string' ? data : data?.error;
+
+        if (Array.isArray(reason)) {
+          setErrorMessage(
+            reason.map(issue =>
+              `${issue.path.join('.')}: ${issue.message}`
+            ).join(', ')
+          );
+        } else {
+          setErrorMessage(reason || error.message);
+        }
+      } else {
+        setErrorMessage('An unknown error occurred');
+      }
+    }
   };
 
   return (
     <div>
       <h2>Add new entry</h2>
+
+      {errorMessage && (
+        <p style={{ color: 'red' }}>
+          {errorMessage}
+        </p>
+      )}
 
       <form onSubmit={addDiary}>
         <div>
