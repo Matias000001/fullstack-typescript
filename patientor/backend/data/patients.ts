@@ -2,6 +2,7 @@ import type { Patient } from '../src/types.ts';
 
 const data: Patient[] = [
     {
+        "entries": [],
         "id": "d2773336-f723-11e9-8f0b-362b9e155667",
         "name": "John McClane",
         "dateOfBirth": "1986-07-09",
@@ -10,6 +11,7 @@ const data: Patient[] = [
         "occupation": "New york city cop"
     },
     {
+        "entries": [],
         "id": "d2773598-f723-11e9-8f0b-362b9e155667",
         "name": "Martin Riggs",
         "dateOfBirth": "1979-01-30",
@@ -18,6 +20,7 @@ const data: Patient[] = [
         "occupation": "Cop"
     },
     {
+        "entries": [],
         "id": "d27736ec-f723-11e9-8f0b-362b9e155667",
         "name": "Hans Gruber",
         "dateOfBirth": "1970-04-25",
@@ -26,6 +29,7 @@ const data: Patient[] = [
         "occupation": "Technician"
     },
     {
+        "entries": [],
         "id": "d2773822-f723-11e9-8f0b-362b9e155667",
         "name": "Dana Scully",
         "dateOfBirth": "1974-01-05",
@@ -34,6 +38,7 @@ const data: Patient[] = [
         "occupation": "Forensic Pathologist"
     },
     {
+        "entries": [],
         "id": "d2773c6e-f723-11e9-8f0b-362b9e155667",
         "name": "Matti Luukkainen",
         "dateOfBirth": "1971-04-09",

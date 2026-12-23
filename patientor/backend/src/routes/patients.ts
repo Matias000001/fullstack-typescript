@@ -1,5 +1,5 @@
 import express, { type Response } from 'express';
-import type { NonSensitivePatient } from '../types.ts';
+import type { NonSensitivePatient, Patient } from '../types.ts';
 import patientService from '../services/patientService.ts';
 import parseNewPatient from '../patientUtils.ts';
 
@@ -7,6 +7,16 @@ const router = express.Router();
 
 router.get('/', (_req, res: Response<NonSensitivePatient[]>) => {
   res.send(patientService.getNonSensitivePatients());
+});
+
+router.get('/:id', (req, res: Response<Patient>) => {
+  const patient = patientService.findById(req.params.id);
+
+  if (patient) {
+    res.json(patient);
+  } else {
+    res.sendStatus(404);
+  }
 });
 
 router.post('/', (req, res) => {

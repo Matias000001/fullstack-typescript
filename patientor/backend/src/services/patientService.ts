@@ -14,10 +14,15 @@ const getNonSensitivePatients = (): NonSensitivePatient[] => {
   }));
 };
 
+const findById = (id: string): Patient | undefined => {
+  return patients.find(patient => patient.id === id);
+};
+
 const addPatient = (patient: NewPatient): Patient => {
-  const newPatient = {
+  const newPatient: Patient = {
     ...patient,
-    id: uuid()
+    id: uuid(),
+    entries: []
   };
 
   patients.push(newPatient);
@@ -26,5 +31,6 @@ const addPatient = (patient: NewPatient): Patient => {
 
 export default {
   getNonSensitivePatients,
-  addPatient
+  addPatient,
+  findById
 };
