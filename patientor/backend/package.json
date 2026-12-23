@@ -7,7 +7,7 @@
   "scripts": {
     "tsc": "tsc",
     "dev": "node --watch src/index.ts",
-    "start": "node build/index.js",
+    "start": "node src/index.ts",
     "lint": "eslint ."
   },
   "keywords": [],
