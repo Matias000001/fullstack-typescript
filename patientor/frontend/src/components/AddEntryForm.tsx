@@ -3,6 +3,7 @@ import axios from "axios";
 import {
   Alert,
   Button,
+  MenuItem,
   Stack,
   TextField,
   Typography
@@ -22,48 +23,40 @@ interface Issue {
   message: string;
 }
 
-const errorMessage = (error: unknown): string => {
-  const fallback = "Could not save the entry. Please try again.";
+const errorMessage = (err: unknown): string => {
+  const fallback = "Could not save the entry.";
 
-  if (!axios.isAxiosError<{ error?: Issue[] | string }>(error)) {
+  if (!axios.isAxiosError<{ error?: Issue[] | string }>(err)) {
     return fallback;
   }
 
-  if (!error.response) {
+  if (!err.response) {
     return "Could not reach the server.";
   }
 
-  if (error.response.status === 404) {
+  if (err.response.status === 404) {
     return "Patient not found.";
   }
 
-  const issues = error.response.data?.error;
+  const issues = err.response.data?.error;
 
   if (typeof issues === "string") {
     return issues;
   }
 
-  if (!Array.isArray(issues) || issues.length === 0) {
+  if (!Array.isArray(issues) || !issues.length) {
     return fallback;
   }
 
-  return issues.map(({ path, message }) => {
-    switch (path[0]) {
-      case "healthCheckRating":
-        return "Health check rating must be 0, 1, 2 or 3.";
-      case "date":
-        return "Enter a valid date in YYYY-MM-DD format.";
-      case "description":
-        return "Enter a description.";
-      case "specialist":
-        return "Enter the specialist's name.";
-      default:
-        return `${path.join(".")}: ${message}`;
-    }
-  }).join(" ");
+  return issues.map(({ path, message }) =>
+    path[0] === "healthCheckRating"
+      ? "Health check rating must be 0, 1, 2 or 3."
+      : `${path.join(".")}: ${message}`
+  ).join(" ");
 };
 
 const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
+  const [type, setType] = useState("HealthCheck");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -79,35 +72,94 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
 
     const codes = read("diagnosisCodes")
       .split(",")
-      .map(code => code.trim())
+      .map(c => c.trim())
       .filter(Boolean);
 
-    const rating = read("healthCheckRating");
+    const base = {
+      date: read("date"),
+      description: read("description"),
+      specialist: read("specialist"),
+      diagnosisCodes: [...new Set(codes)]
+    };
 
-    if (!rating || !Number.isFinite(Number(rating))) {
-      setError("Health check rating must be 0, 1, 2 or 3.");
-      return;
-    }
-
-    setSaving(true);
     setError("");
+    setSaving(true);
 
     try {
-      const entry = await entryService.create(patientId, {
-        type: "HealthCheck",
-        date: read("date"),
-        description: read("description"),
-        specialist: read("specialist"),
-        healthCheckRating: Number(rating),
-        diagnosisCodes: [...new Set(codes)]
-      });
+      let entry: Entry;
+
+      switch (type) {
+        case "HealthCheck": {
+          const rating = read("healthCheckRating");
+
+          if (!rating || !Number.isFinite(Number(rating))) {
+            setError("Health check rating must be 0, 1, 2 or 3.");
+            return;
+          }
+
+          entry = await entryService.create(patientId, {
+            ...base,
+            type,
+            healthCheckRating: Number(rating)
+          });
+
+          break;
+        }
+
+        case "OccupationalHealthcare": {
+          const startDate = read("startDate");
+          const endDate = read("endDate");
+
+          if (Boolean(startDate) !== Boolean(endDate)) {
+            setError("Enter both sick leave dates or leave both empty.");
+            return;
+          }
+
+          entry = await entryService.create(patientId, {
+            ...base,
+            type,
+            employerName: read("employerName"),
+            ...(startDate ? { sickLeave: { startDate, endDate } } : {})
+          });
+
+          break;
+        }
+
+        case "Hospital":
+          entry = await entryService.create(patientId, {
+            ...base,
+            type,
+            discharge: {
+              date: read("dischargeDate"),
+              criteria: read("criteria")
+            }
+          });
+
+          break;
+
+        default:
+          setError("Choose an entry type.");
+          return;
+      }
 
       onAdded(entry);
     } catch (err: unknown) {
       setError(errorMessage(err));
+    } finally {
       setSaving(false);
     }
   };
+
+  const field = (name: string, label: string, required = true) => (
+    <TextField
+      key={name}
+      name={name}
+      label={label}
+      required={required}
+      size="small"
+      disabled={saving}
+    />
+  );
 
   return (
     <form onSubmit={handleSubmit}>
@@ -121,51 +173,58 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
         }}
       >
         <Typography variant="h6">
-          New HealthCheck Entry
+          New Entry
         </Typography>
 
         {error && <Alert severity="error">{error}</Alert>}
 
         <TextField
-          name="date"
-          label="Date"
-          placeholder="YYYY-MM-DD"
+          select
+          label="Entry type"
+          value={type}
           size="small"
-          required
           disabled={saving}
-        />
+          onChange={event => {
+            setType(event.target.value);
+            setError("");
+          }}
+        >
+          <MenuItem value="HealthCheck">
+            Health Check
+          </MenuItem>
 
-        <TextField
-          name="description"
-          label="Description"
-          size="small"
-          required
-          disabled={saving}
-        />
+          <MenuItem value="OccupationalHealthcare">
+            Occupational Healthcare
+          </MenuItem>
 
-        <TextField
-          name="specialist"
-          label="Specialist"
-          size="small"
-          required
-          disabled={saving}
-        />
+          <MenuItem value="Hospital">
+            Hospital
+          </MenuItem>
+        </TextField>
 
-        <TextField
-          name="healthCheckRating"
-          label="Health Check Rating (0-3)"
-          size="small"
-          required
-          disabled={saving}
-        />
+        {field("date", "Date (YYYY-MM-DD)")}
+        {field("description", "Description")}
+        {field("specialist", "Specialist")}
+        {field("diagnosisCodes", "Diagnosis Codes (comma-separated)", false)}
 
-        <TextField
-          name="diagnosisCodes"
-          label="Diagnosis Codes (comma-separated)"
-          placeholder="L20, Z74.3"
-          size="small"
-          disabled={saving}
-        />
+        {type === "HealthCheck" && (
+          field("healthCheckRating", "Health Check Rating (0-3)")
+        )}
+
+        {type === "OccupationalHealthcare" && (
+          <>
+            {field("employerName", "Employer name")}
+            {field("startDate", "Sick leave start (YYYY-MM-DD)", false)}
+            {field("endDate", "Sick leave end (YYYY-MM-DD)", false)}
+          </>
+        )}
+
+        {type === "Hospital" && (
+          <>
+            {field("dischargeDate", "Discharge date (YYYY-MM-DD)")}
+            {field("criteria", "Discharge criteria")}
+          </>
+        )}
 
         <Stack direction="row" spacing={1}>
           <Button
@@ -173,7 +232,7 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
             variant="contained"
             disabled={saving}
           >
-            {saving ? "Saving..." : "Add"}
+            Add
           </Button>
 
           <Button

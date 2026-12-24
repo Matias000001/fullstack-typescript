@@ -2,14 +2,12 @@ import axios from "axios";
 import { apiBaseUrl } from "../constants";
 import type { Entry } from "../types";
 
-type HealthCheck = Extract<Entry, { type: "HealthCheck" }>;
+type EntryInput<T = Entry> = T extends { type: "HealthCheck" }
+  ? Omit<T, "id" | "healthCheckRating"> & { healthCheckRating: number }
+  : Omit<T, "id">;
 
-type HealthCheckInput = Omit<HealthCheck, "id" | "healthCheckRating"> & {
-  healthCheckRating: number;
-};
-
-const create = async (patientId: string, entry: HealthCheckInput) => {
-  const { data } = await axios.post<HealthCheck>(
+const create = async (patientId: string, entry: EntryInput) => {
+  const { data } = await axios.post<Entry>(
     `${apiBaseUrl}/patients/${patientId}/entries`,
     entry
   );
