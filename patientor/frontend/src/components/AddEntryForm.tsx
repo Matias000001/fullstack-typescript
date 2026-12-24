@@ -3,17 +3,22 @@ import axios from "axios";
 import {
   Alert,
   Button,
+  Chip,
+  FormControl,
+  InputLabel,
   MenuItem,
+  Select,
   Stack,
   TextField,
   Typography
 } from "@mui/material";
 
-import type { Entry } from "../types";
+import { HealthCheckRating, type Diagnosis, type Entry } from "../types";
 import entryService from "../services/entries";
 
 interface Props {
   patientId: string;
+  diagnoses: Diagnosis[];
   onAdded: (entry: Entry) => void;
   onCancel: () => void;
 }
@@ -48,15 +53,19 @@ const errorMessage = (err: unknown): string => {
     return fallback;
   }
 
-  return issues.map(({ path, message }) =>
-    path[0] === "healthCheckRating"
-      ? "Health check rating must be 0, 1, 2 or 3."
-      : `${path.join(".")}: ${message}`
+  return issues.map(i =>
+    `${i.path.join(".")}: ${i.message}`
   ).join(" ");
 };
 
-const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
+const AddEntryForm = ({
+  patientId,
+  diagnoses,
+  onAdded,
+  onCancel
+}: Props) => {
   const [type, setType] = useState("HealthCheck");
+  const [codes, setCodes] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -70,16 +79,11 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
     const read = (name: string) =>
       String(fields.get(name) ?? "").trim();
 
-    const codes = read("diagnosisCodes")
-      .split(",")
-      .map(c => c.trim())
-      .filter(Boolean);
-
     const base = {
       date: read("date"),
       description: read("description"),
       specialist: read("specialist"),
-      diagnosisCodes: [...new Set(codes)]
+      diagnosisCodes: codes
     };
 
     setError("");
@@ -90,17 +94,19 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
 
       switch (type) {
         case "HealthCheck": {
-          const rating = read("healthCheckRating");
+          const rating = Object.values(HealthCheckRating).find(
+            value => String(value) === read("healthCheckRating")
+          );
 
-          if (!rating || !Number.isFinite(Number(rating))) {
-            setError("Health check rating must be 0, 1, 2 or 3.");
+          if (rating === undefined) {
+            setError("Choose a health check rating.");
             return;
           }
 
           entry = await entryService.create(patientId, {
             ...base,
             type,
-            healthCheckRating: Number(rating)
+            healthCheckRating: rating
           });
 
           break;
@@ -115,6 +121,11 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
             return;
           }
 
+          if (endDate < startDate) {
+            setError("Sick leave cannot end before it starts.");
+            return;
+          }
+
           entry = await entryService.create(patientId, {
             ...base,
             type,
@@ -125,17 +136,25 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
           break;
         }
 
-        case "Hospital":
+        case "Hospital": {
+          const date = read("dischargeDate");
+
+          if (date < base.date) {
+            setError("Discharge cannot be before admission.");
+            return;
+          }
+
           entry = await entryService.create(patientId, {
             ...base,
             type,
             discharge: {
-              date: read("dischargeDate"),
+              date,
               criteria: read("criteria")
             }
           });
 
           break;
+        }
 
         default:
           setError("Choose an entry type.");
@@ -150,14 +169,20 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
     }
   };
 
-  const field = (name: string, label: string, required = true) => (
+  const dateField = (
+    name: string,
+    label: string,
+    required = true
+  ) => (
     <TextField
       key={name}
       name={name}
       label={label}
-      required={required}
+      type="date"
       size="small"
+      required={required}
       disabled={saving}
+      slotProps={{ inputLabel: { shrink: true } }}
     />
   );
 
@@ -202,27 +227,123 @@ const AddEntryForm = ({ patientId, onAdded, onCancel }: Props) => {
           </MenuItem>
         </TextField>
 
-        {field("date", "Date (YYYY-MM-DD)")}
-        {field("description", "Description")}
-        {field("specialist", "Specialist")}
-        {field("diagnosisCodes", "Diagnosis Codes (comma-separated)", false)}
+        {dateField("date", "Date")}
+
+        <TextField
+          name="description"
+          label="Description"
+          size="small"
+          required
+          disabled={saving}
+        />
+
+        <TextField
+          name="specialist"
+          label="Specialist"
+          size="small"
+          required
+          disabled={saving}
+        />
+
+        <FormControl size="small" disabled={saving}>
+          <InputLabel id="codes-label">
+            Diagnosis codes
+          </InputLabel>
+
+          <Select<string[]>
+            multiple
+            labelId="codes-label"
+            label="Diagnosis codes"
+            value={codes}
+            onChange={event => {
+              const value = event.target.value;
+
+              const selected = typeof value === "string"
+                ? value.split(",")
+                : value;
+
+              setCodes(
+                selected.filter(code =>
+                  diagnoses.some(d => d.code === code)
+                )
+              );
+            }}
+            renderValue={selected => (
+              <Stack
+                direction="row"
+                sx={{ gap: 0.5, flexWrap: "wrap" }}
+              >
+                {selected.map(code => (
+                  <Chip key={code} label={code} size="small" />
+                ))}
+              </Stack>
+            )}
+          >
+            {diagnoses.map(d => (
+              <MenuItem
+                key={d.code}
+                value={d.code}
+                sx={{ whiteSpace: "normal" }}
+              >
+                {d.code} — {d.name}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
 
         {type === "HealthCheck" && (
-          field("healthCheckRating", "Health Check Rating (0-3)")
+          <TextField
+            select
+            name="healthCheckRating"
+            label="Health Check Rating"
+            defaultValue={HealthCheckRating.Healthy}
+            size="small"
+            disabled={saving}
+          >
+            <MenuItem value={HealthCheckRating.Healthy}>
+              0 — Healthy
+            </MenuItem>
+
+            <MenuItem value={HealthCheckRating.LowRisk}>
+              1 — Low Risk
+            </MenuItem>
+
+            <MenuItem value={HealthCheckRating.HighRisk}>
+              2 — High Risk
+            </MenuItem>
+
+            <MenuItem value={HealthCheckRating.CriticalRisk}>
+              3 — Critical Risk
+            </MenuItem>
+          </TextField>
         )}
 
         {type === "OccupationalHealthcare" && (
           <>
-            {field("employerName", "Employer name")}
-            {field("startDate", "Sick leave start (YYYY-MM-DD)", false)}
-            {field("endDate", "Sick leave end (YYYY-MM-DD)", false)}
+            <TextField
+              name="employerName"
+              label="Employer name"
+              size="small"
+              required
+              disabled={saving}
+            />
+
+            {dateField("startDate", "Sick leave start", false)}
+            {dateField("endDate", "Sick leave end", false)}
           </>
         )}
 
         {type === "Hospital" && (
           <>
-            {field("dischargeDate", "Discharge date (YYYY-MM-DD)")}
-            {field("criteria", "Discharge criteria")}
+            {dateField("dischargeDate", "Discharge date")}
+
+            <TextField
+              name="criteria"
+              label="Discharge criteria"
+              size="small"
+              required
+              disabled={saving}
+            />
           </>
         )}
 

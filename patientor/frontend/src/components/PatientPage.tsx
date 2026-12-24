@@ -78,6 +78,7 @@ const PatientRecord = ({ id, diagnoses }: Props & { id: string }) => {
       {formOpen ? (
         <AddEntryForm
           patientId={patient.id}
+          diagnoses={diagnoses}
           onAdded={handleAdded}
           onCancel={() => setFormOpen(false)}
         />
