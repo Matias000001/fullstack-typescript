@@ -2,10 +2,14 @@ import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { Typography } from "@mui/material";
 
-import { Gender, type Patient } from "../types";
+import { Gender, type Patient, type Diagnosis } from "../types";
 import patientService from "../services/patients";
 
-const PatientPage = () => {
+interface Props {
+  diagnoses: Diagnosis[];
+}
+
+const PatientPage = ({ diagnoses }: Props) => {
   const { id } = useParams<{ id: string }>();
   const [patient, setPatient] = useState<Patient>();
   const [error, setError] = useState<string>();
@@ -69,9 +73,17 @@ const PatientPage = () => {
 
           {entry.diagnosisCodes && (
             <ul>
-              {entry.diagnosisCodes.map(code => (
-                <li key={code}>{code}</li>
-              ))}
+              {entry.diagnosisCodes.map(code => {
+                const diagnosis = diagnoses.find(
+                  diagnosis => diagnosis.code === code
+                );
+
+                return (
+                  <li key={code}>
+                    {code} {diagnosis?.name}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
