@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { Typography } from "@mui/material";
+
 import { Gender, type Patient } from "../types";
 import patientService from "../services/patients";
 
@@ -54,17 +55,27 @@ const PatientPage = () => {
         {patient.name} {genderSymbol[patient.gender]}
       </Typography>
 
-      <Typography>
-        ssn: {patient.ssn}
-      </Typography>
+      <Typography>ssn: {patient.ssn}</Typography>
+      <Typography>occupation: {patient.occupation}</Typography>
+      <Typography>date of birth: {patient.dateOfBirth}</Typography>
 
-      <Typography>
-        occupation: {patient.occupation}
-      </Typography>
+      <h3>entries</h3>
 
-      <Typography>
-        date of birth: {patient.dateOfBirth}
-      </Typography>
+      {patient.entries?.map(entry => (
+        <div key={entry.id}>
+          <p>
+            {entry.date} <i>{entry.description}</i>
+          </p>
+
+          {entry.diagnosisCodes && (
+            <ul>
+              {entry.diagnosisCodes.map(code => (
+                <li key={code}>{code}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
     </div>
   );
 };
