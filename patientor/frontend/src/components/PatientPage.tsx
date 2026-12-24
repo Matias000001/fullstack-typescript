@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { Typography } from "@mui/material";
+import { Typography, Box } from "@mui/material";
 
 import { Gender, type Patient, type Diagnosis } from "../types";
 import patientService from "../services/patients";
+import EntryDetails from "./EntryDetails";
 
 interface Props {
   diagnoses: Diagnosis[];
@@ -66,10 +67,24 @@ const PatientPage = ({ diagnoses }: Props) => {
       <h3>entries</h3>
 
       {patient.entries?.map(entry => (
-        <div key={entry.id}>
-          <p>
-            {entry.date} <i>{entry.description}</i>
-          </p>
+        <Box
+          key={entry.id}
+          sx={{
+            border: "1px solid black",
+            borderRadius: 2,
+            padding: 2,
+            marginBottom: 2
+          }}
+        >
+          <Typography>
+            <strong>{entry.date}</strong>
+          </Typography>
+
+          <Typography sx={{ fontStyle: "italic", marginBottom: 1 }}>
+            {entry.description}
+          </Typography>
+
+          <EntryDetails entry={entry} />
 
           {entry.diagnosisCodes && (
             <ul>
@@ -86,7 +101,11 @@ const PatientPage = ({ diagnoses }: Props) => {
               })}
             </ul>
           )}
-        </div>
+
+          <Typography sx={{ marginTop: 1 }}>
+            Diagnosed by {entry.specialist}
+          </Typography>
+        </Box>
       ))}
     </div>
   );
